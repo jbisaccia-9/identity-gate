@@ -1,5 +1,6 @@
 import express from "express";
 import twilio from "twilio";
+import { requireTwilioOwner } from "./webhook_security.js";
 
 /**
  * WhatsApp integration via Twilio.
@@ -20,6 +21,8 @@ const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const TWILIO_WHATSAPP_NUMBER = process.env.TWILIO_WHATSAPP_NUMBER;
 const USER_WHATSAPP_NUMBER = process.env.USER_WHATSAPP_NUMBER;
+// The exact URL Twilio is configured to call. It is part of what Twilio signs.
+const PUBLIC_WEBHOOK_URL = process.env.PUBLIC_WEBHOOK_URL;
 
 if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN) {
   console.warn("⚠️  TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN not set — WhatsApp will not function.");
@@ -34,6 +37,10 @@ if (!USER_WHATSAPP_NUMBER) {
 const twilioClient =
   TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN ? twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN) : null;
 
+if (!PUBLIC_WEBHOOK_URL) {
+  console.warn("⚠️  PUBLIC_WEBHOOK_URL not set — inbound messages will be refused.");
+}
+
 // In-memory inbound queue. agent_loop.js drains this each iteration.
 let incomingQueue = [];
 
@@ -45,9 +52,14 @@ let incomingQueue = [];
 export function startWhatsAppServer(port = 3000) {
   const app = express();
   app.use(express.urlencoded({ extended: false }));
-  app.use(express.json());
 
-  app.post("/incoming", (req, res) => {
+  const fromTwilioOwner = requireTwilioOwner({
+    authToken: TWILIO_AUTH_TOKEN,
+    publicUrl: PUBLIC_WEBHOOK_URL,
+    ownerNumber: USER_WHATSAPP_NUMBER,
+  });
+
+  app.post("/incoming", fromTwilioOwner, (req, res) => {
     const body = req.body.Body;
     const from = req.body.From;
     const numMedia = parseInt(req.body.NumMedia || "0", 10);
@@ -65,11 +77,8 @@ export function startWhatsAppServer(port = 3000) {
   });
 
   app.get("/health", (req, res) => {
-    res.json({
-      status: "healthy",
-      whatsapp_number: TWILIO_WHATSAPP_NUMBER || null,
-      queued_messages: incomingQueue.length,
-    });
+    // Reachable by anyone with the tunnel URL, so it says nothing about the account.
+    res.json({ status: "healthy" });
   });
 
   app.listen(port, () => {

@@ -5,6 +5,7 @@
   "type": "module",
   "main": "agent_loop.js",
   "scripts": {
+    "test": "node --test",
     "start": "node agent_loop.js",
     "discovery": "node discovery_server.js",
     "start:full": "NODE_OPTIONS=\"--import dd-trace/register.js\" node agent_loop.js & node discovery_server.js & wait",

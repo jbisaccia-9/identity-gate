@@ -16,7 +16,7 @@ const ageH = snap.generated_at ? (Date.now() - Date.parse(snap.generated_at)) / 
 const stamp = (snap.generated_at || "").replace("T", " ").replace("Z", " UTC");
 const caption = ageH > 2
   ? `*⚠ last seen ${stamp} — agent may be dormant*`
-  : `*Live: loop #${snap.loop_count} · confidence ${snap.confidence}% · thinking ${snap.thinking_was_empty ? "was empty (chose not to think)" : "captured"} · updated ${stamp}*`;
+  : `*Last recorded: loop #${snap.loop_count} · confidence ${snap.confidence}% · thinking ${snap.thinking_was_empty ? "was empty (chose not to think)" : "captured"} · updated ${stamp}*`;
 
 const diagram = `<!-- FLOW:BEGIN (auto-generated — do not edit by hand) -->
 \`\`\`mermaid

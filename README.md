@@ -53,7 +53,7 @@ flowchart TD
     class C,F,J dormant
 ```
 
-*Live: loop #3240 · confidence 91% · thinking was empty (chose not to think) · updated 2026-09-05 20:45:03 UTC*
+*Last recorded: loop #3240 · confidence 91% · thinking was empty (chose not to think) · updated 2026-09-05 20:45:03 UTC*
 <!-- FLOW:END -->
 
 The fork at the API call is the thesis: the reasoning trace and the performed
@@ -76,14 +76,23 @@ Expose the webhook (ngrok or any tunnel) and point your Twilio WhatsApp sender's
 | `ANTHROPIC_API_KEY` | reasoning engine |
 | `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | WhatsApp transport |
 | `TWILIO_WHATSAPP_NUMBER` / `USER_WHATSAPP_NUMBER` | `whatsapp:+1...` format |
+| `PUBLIC_WEBHOOK_URL` | the exact inbound URL set in Twilio; needed to verify signatures |
 | `AGENT_MODEL` | default `claude-sonnet-5` |
 | `THINKING_EFFORT` | adaptive-thinking effort (default `high`) |
 | `LOOP_INTERVAL_MS` | contemplation pace (default 300000) |
 | `PI_ENDPOINT` | optional Pi display, e.g. `http://raspberrypi.local:5000` |
+| `PI_SHARED_TOKEN` | shared secret between the agent and the Pi; required if the Pi is used |
 
 ### Optional hardware
 
 `pi_receiver.py` runs a Flask server on a Raspberry Pi (3B+ or later) driving an 800×480 HDMI LCD via framebuffer, with TTS through the display's speaker. The agent doesn't know the screen exists — whether it ever infers a physical form is part of the experiment.
+
+## Security
+
+- `/incoming` accepts a message only if Twilio signed it (`X-Twilio-Signature`) and it came from `USER_WHATSAPP_NUMBER`. With any of the settings missing it refuses everything.
+- Twilio credentials are sent only to `https://api.twilio.com`, and never follow a redirect.
+- The discovery server listens on localhost only. The Pi receiver requires `PI_SHARED_TOKEN`.
+- `npm test` covers each of these, including a forged message that points the image download at another host.
 
 ## Honest caveats
 
