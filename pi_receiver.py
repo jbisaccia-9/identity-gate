@@ -1,3 +1,4 @@
+import hmac
 import os
 import json
 import threading
@@ -8,6 +9,21 @@ import pyttsx3
 import subprocess
 
 app = Flask(__name__)
+
+# Shared secret with the agent loop. This server listens on the whole network
+# (the agent runs on another machine), so every data route requires it.
+PI_SHARED_TOKEN = os.environ.get("PI_SHARED_TOKEN", "")
+
+@app.before_request
+def require_token():
+    if request.path == "/health":
+        return None
+    sent = request.headers.get("X-Pi-Token", "")
+    # compare_digest takes the same time however much matches, so the token
+    # can't be guessed a character at a time. No token configured = refuse all.
+    if not PI_SHARED_TOKEN or not hmac.compare_digest(sent.encode(), PI_SHARED_TOKEN.encode()):
+        return jsonify({"error": "unauthorized"}), 401
+    return None
 
 # Hardware setup
 DISPLAY_WIDTH = 800

@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import fs from "fs";
 import axios from "axios";
 import { startWhatsAppServer, getIncomingMessages, sendWhatsAppMessage } from "./whatsapp.js";
+import { fetchTwilioMedia } from "./webhook_security.js";
 
 // ============================================================================
 // CONFIG
@@ -79,16 +80,12 @@ async function fetchTwilioImage(media) {
     return null;
   }
   try {
-    const resp = await axios.get(media.url, {
-      responseType: "arraybuffer",
-      auth: {
-        username: process.env.TWILIO_ACCOUNT_SID,
-        password: process.env.TWILIO_AUTH_TOKEN,
-      },
-      timeout: 15000,
+    const data = await fetchTwilioMedia(axios, media.url, {
+      accountSid: process.env.TWILIO_ACCOUNT_SID,
+      authToken: process.env.TWILIO_AUTH_TOKEN,
     });
-    console.log(`\u2713 Image fetched (${media.contentType}, ${resp.data.length} bytes)`);
-    return { media_type: media.contentType, data: Buffer.from(resp.data).toString("base64") };
+    console.log(`\u2713 Image fetched (${media.contentType}, ${data.length} bytes)`);
+    return { media_type: media.contentType, data: Buffer.from(data).toString("base64") };
   } catch (err) {
     console.error("\u2717 Image fetch failed:", err.message);
     return null;
@@ -225,7 +222,10 @@ async function updatePiDisplay(state, reasoning) {
   if (!piUrl) return; // Pi is optional — skip silently if not configured
 
   try {
-    await axios.post(`${piUrl}/api/update`, { agent_state: state, reasoning }, { timeout: 5000 });
+    await axios.post(`${piUrl}/api/update`, { agent_state: state, reasoning }, {
+      timeout: 5000,
+      headers: { "X-Pi-Token": process.env.PI_SHARED_TOKEN || "" },
+    });
     console.log("✓ Pi display updated");
   } catch (err) {
     console.error(`✗ Failed to reach Pi at ${piUrl}:`, err.message);
